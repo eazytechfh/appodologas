@@ -1,7 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ClipboardList, FileText, Package, Pencil, Trash2, Users } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Table,
   TableBody,
@@ -10,12 +14,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Users, Pencil, Trash2, ClipboardList } from 'lucide-react'
-import { useState } from 'react'
-import { EditarPacienteDialog } from './editar-paciente-dialog'
 import { AnamneseDialog } from './anamnese-dialog'
+import { EditarPacienteDialog } from './editar-paciente-dialog'
+import { HistoricoPacienteDialog, type HistoricoAgendamento } from './historico-paciente-dialog'
+import { PacotesDialog, type Pacote } from './pacotes-dialog'
+import type { LancamentoFinanceiro } from '../financeiro/lancamento-form-dialog'
 
 export type Paciente = {
   id: string
@@ -26,27 +29,47 @@ export type Paciente = {
   created_at: string
 }
 
-export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
+export function PacientesTable({
+  pacientes,
+  pacotes,
+  agendamentos,
+  lancamentosFinanceiros,
+}: {
+  pacientes: Paciente[]
+  pacotes: Pacote[]
+  agendamentos: HistoricoAgendamento[]
+  lancamentosFinanceiros: (LancamentoFinanceiro & {
+    pacote:
+      | {
+          id: string
+          nome: string | null
+        }[]
+      | {
+          id: string
+          nome: string | null
+        }
+      | null
+  })[]
+}) {
   const router = useRouter()
   const [deleting, setDeleting] = useState<string | null>(null)
   const [editPaciente, setEditPaciente] = useState<Paciente | null>(null)
   const [anamnesePaciente, setAnamnesePaciente] = useState<Paciente | null>(null)
+  const [pacotesPaciente, setPacotesPaciente] = useState<Paciente | null>(null)
+  const [historicoPaciente, setHistoricoPaciente] = useState<Paciente | null>(null)
 
   const handleDelete = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir este paciente?')) return
-    
+
     setDeleting(id)
     const supabase = createClient()
-    
-    const { error } = await supabase
-      .from('pacientes')
-      .delete()
-      .eq('id', id)
-    
+
+    const { error } = await supabase.from('pacientes').delete().eq('id', id)
+
     if (error) {
       alert('Erro ao excluir paciente: ' + error.message)
     }
-    
+
     setDeleting(null)
     router.refresh()
   }
@@ -76,7 +99,7 @@ export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
               <TableRow>
                 <TableHead>Nome</TableHead>
                 <TableHead>Telefone</TableHead>
-                <TableHead className="w-[100px]">Ações</TableHead>
+                <TableHead className="w-[220px]">Acoes</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -86,24 +109,40 @@ export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
                   <TableCell>{paciente.telefone || '-'}</TableCell>
                   <TableCell>
                     <div className="flex gap-1">
-                      <Button 
-                        variant="ghost" 
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Historico"
+                        onClick={() => setHistoricoPaciente(paciente)}
+                      >
+                        <FileText className="h-4 w-4 text-primary" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Pacotes"
+                        onClick={() => setPacotesPaciente(paciente)}
+                      >
+                        <Package className="h-4 w-4 text-primary" />
+                      </Button>
+                      <Button
+                        variant="ghost"
                         size="icon"
                         title="Anamnese"
                         onClick={() => setAnamnesePaciente(paciente)}
                       >
                         <ClipboardList className="h-4 w-4 text-primary" />
                       </Button>
-                      <Button 
-                        variant="ghost" 
+                      <Button
+                        variant="ghost"
                         size="icon"
                         title="Editar"
                         onClick={() => setEditPaciente(paciente)}
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button 
-                        variant="ghost" 
+                      <Button
+                        variant="ghost"
                         size="icon"
                         title="Excluir"
                         onClick={() => handleDelete(paciente.id)}
@@ -120,14 +159,22 @@ export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
         </CardContent>
       </Card>
 
-      <EditarPacienteDialog 
-        paciente={editPaciente} 
-        onClose={() => setEditPaciente(null)} 
+      <EditarPacienteDialog paciente={editPaciente} onClose={() => setEditPaciente(null)} />
+
+      <AnamneseDialog paciente={anamnesePaciente} onClose={() => setAnamnesePaciente(null)} />
+
+      <PacotesDialog
+        paciente={pacotesPaciente}
+        pacotes={pacotes}
+        onClose={() => setPacotesPaciente(null)}
       />
 
-      <AnamneseDialog
-        paciente={anamnesePaciente}
-        onClose={() => setAnamnesePaciente(null)}
+      <HistoricoPacienteDialog
+        paciente={historicoPaciente}
+        pacotes={pacotes}
+        agendamentos={agendamentos}
+        lancamentosFinanceiros={lancamentosFinanceiros}
+        onClose={() => setHistoricoPaciente(null)}
       />
     </>
   )

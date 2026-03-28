@@ -184,14 +184,17 @@ export default async function DashboardPage() {
         <CardContent>
           {proximosAgendamentos && proximosAgendamentos.length > 0 ? (
             <div className="space-y-4">
-              {proximosAgendamentos.map((ag) => (
+              {proximosAgendamentos.map((ag) => {
+                const paciente = Array.isArray(ag.paciente) ? ag.paciente[0] : ag.paciente
+
+                return (
                 <div 
                   key={ag.id} 
                   className="flex items-center justify-between border-b pb-3 last:border-0 last:pb-0"
                 >
                   <div className="flex flex-col gap-1">
                     <span className="font-medium">
-                      {(ag.paciente as { nome: string } | null)?.nome || 'Paciente'}
+                      {paciente?.nome || 'Paciente'}
                     </span>
                     <span className="text-sm text-muted-foreground">
                       {ag.servico || 'Serviço não especificado'}
@@ -207,7 +210,8 @@ export default async function DashboardPage() {
                     </Badge>
                   </div>
                 </div>
-              ))}
+                )
+              })}
               <Link 
                 href="/agendamentos" 
                 className="mt-4 block text-center text-sm text-primary hover:underline"

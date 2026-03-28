@@ -1,7 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { Calendar, Pencil, Trash2 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Table,
   TableBody,
@@ -10,31 +14,50 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Calendar, Pencil, Trash2 } from 'lucide-react'
-import { useState } from 'react'
 import { EditarAgendamentoDialog } from './editar-agendamento-dialog'
 
 export type Agendamento = {
   id: string
   paciente_id: string
+  pacote_id: string | null
   data: string
   hora: string
   servico: string | null
-  valor: number
+  observacao_atendimento: string | null
   status: 'agendado' | 'concluido' | 'cancelado'
+  lembrete_ativo: boolean | null
   paciente: {
     id: string
     nome: string
   } | null
+  pacote:
+    | {
+        id: string
+        nome: string | null
+        total_sessoes: number
+        sessoes_utilizadas: number | null
+      }[]
+    | {
+        id: string
+        nome: string | null
+        total_sessoes: number
+        sessoes_utilizadas: number | null
+      }
+    | null
   created_at: string
 }
 
 export type PacienteOption = {
   id: string
   nome: string
+}
+
+export type PacoteOption = {
+  id: string
+  paciente_id: string
+  nome: string | null
+  total_sessoes: number
+  sessoes_utilizadas: number | null
 }
 
 const statusColors: Record<string, string> = {
@@ -45,16 +68,23 @@ const statusColors: Record<string, string> = {
 
 const statusLabels: Record<string, string> = {
   agendado: 'Agendado',
-  concluido: 'Concluído',
+  concluido: 'Concluido',
   cancelado: 'Cancelado',
 }
 
-export function AgendamentosTable({ 
+const lembreteColors = {
+  ativo: 'bg-emerald-100 text-emerald-800',
+  desativado: 'bg-slate-100 text-slate-700',
+}
+
+export function AgendamentosTable({
   agendamentos,
-  pacientes 
-}: { 
+  pacientes,
+  pacotes,
+}: {
   agendamentos: Agendamento[]
   pacientes: PacienteOption[]
+  pacotes: PacoteOption[]
 }) {
   const router = useRouter()
   const [deleting, setDeleting] = useState<string | null>(null)
@@ -62,19 +92,19 @@ export function AgendamentosTable({
 
   const handleDelete = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir este agendamento?')) return
-    
+
     setDeleting(id)
-    const supabase = createClient()
-    
-    const { error } = await supabase
-      .from('agendamentos')
-      .delete()
-      .eq('id', id)
-    
-    if (error) {
-      alert('Erro ao excluir agendamento: ' + error.message)
+    const response = await fetch(`/api/agendamentos/${id}`, {
+      method: 'DELETE',
+    })
+    const result = (await response.json()) as { error?: string }
+
+    if (!response.ok) {
+      alert('Erro ao excluir agendamento: ' + (result.error || 'Erro desconhecido'))
+      setDeleting(null)
+      return
     }
-    
+
     setDeleting(null)
     router.refresh()
   }
@@ -82,13 +112,6 @@ export function AgendamentosTable({
   const formatDate = (dateStr: string) => {
     const [year, month, day] = dateStr.split('-')
     return `${day}/${month}/${year}`
-  }
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(value)
   }
 
   if (agendamentos.length === 0) {
@@ -117,57 +140,86 @@ export function AgendamentosTable({
                 <TableHead>Paciente</TableHead>
                 <TableHead>Data</TableHead>
                 <TableHead>Hora</TableHead>
-                <TableHead>Serviço</TableHead>
-                <TableHead>Valor</TableHead>
+                <TableHead>Servico</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="w-[100px]">Ações</TableHead>
+                <TableHead>Lembrete</TableHead>
+                <TableHead className="w-[100px]">Acoes</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {agendamentos.map((agendamento) => (
-                <TableRow key={agendamento.id}>
-                  <TableCell className="font-medium">
-                    {agendamento.paciente?.nome || '-'}
-                  </TableCell>
-                  <TableCell>{formatDate(agendamento.data)}</TableCell>
-                  <TableCell>{agendamento.hora}</TableCell>
-                  <TableCell>{agendamento.servico || '-'}</TableCell>
-                  <TableCell>{formatCurrency(agendamento.valor)}</TableCell>
-                  <TableCell>
-                    <Badge variant="secondary" className={statusColors[agendamento.status]}>
-                      {statusLabels[agendamento.status]}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1">
-                      <Button 
-                        variant="ghost" 
-                        size="icon"
-                        onClick={() => setEditAgendamento(agendamento)}
+              {agendamentos.map((agendamento) => {
+                const pacote = Array.isArray(agendamento.pacote)
+                  ? agendamento.pacote[0]
+                  : agendamento.pacote
+
+                return (
+                  <TableRow key={agendamento.id}>
+                    <TableCell className="font-medium">
+                      {agendamento.paciente?.nome || '-'}
+                    </TableCell>
+                    <TableCell>{formatDate(agendamento.data)}</TableCell>
+                    <TableCell>{agendamento.hora}</TableCell>
+                    <TableCell>
+                      <div className="space-y-1">
+                        <p>{agendamento.servico || '-'}</p>
+                        {pacote ? (
+                          <p className="text-xs text-muted-foreground">
+                            Pacote: {(pacote.sessoes_utilizadas ?? 0)}/{pacote.total_sessoes}
+                          </p>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className={statusColors[agendamento.status]}>
+                        {statusLabels[agendamento.status]}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="secondary"
+                        className={
+                          agendamento.lembrete_ativo
+                            ? lembreteColors.ativo
+                            : lembreteColors.desativado
+                        }
                       >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon"
-                        onClick={() => handleDelete(agendamento.id)}
-                        disabled={deleting === agendamento.id}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                        {agendamento.lembrete_ativo
+                          ? 'Lembrete ativado'
+                          : 'Lembrete desativado'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setEditAgendamento(agendamento)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(agendamento.id)}
+                          disabled={deleting === agendamento.id}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
 
-      <EditarAgendamentoDialog 
-        agendamento={editAgendamento} 
+      <EditarAgendamentoDialog
+        agendamento={editAgendamento}
         pacientes={pacientes}
-        onClose={() => setEditAgendamento(null)} 
+        pacotes={pacotes}
+        onClose={() => setEditAgendamento(null)}
       />
     </>
   )
