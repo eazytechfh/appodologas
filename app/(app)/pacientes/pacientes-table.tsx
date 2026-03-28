@@ -12,9 +12,10 @@ import {
 } from '@/components/ui/table'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Users, Pencil, Trash2 } from 'lucide-react'
+import { Users, Pencil, Trash2, ClipboardList } from 'lucide-react'
 import { useState } from 'react'
 import { EditarPacienteDialog } from './editar-paciente-dialog'
+import { AnamneseDialog } from './anamnese-dialog'
 
 export type Paciente = {
   id: string
@@ -29,6 +30,7 @@ export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
   const router = useRouter()
   const [deleting, setDeleting] = useState<string | null>(null)
   const [editPaciente, setEditPaciente] = useState<Paciente | null>(null)
+  const [anamnesePaciente, setAnamnesePaciente] = useState<Paciente | null>(null)
 
   const handleDelete = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir este paciente?')) return
@@ -87,6 +89,15 @@ export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
                       <Button 
                         variant="ghost" 
                         size="icon"
+                        title="Anamnese"
+                        onClick={() => setAnamnesePaciente(paciente)}
+                      >
+                        <ClipboardList className="h-4 w-4 text-primary" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        title="Editar"
                         onClick={() => setEditPaciente(paciente)}
                       >
                         <Pencil className="h-4 w-4" />
@@ -94,6 +105,7 @@ export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
                       <Button 
                         variant="ghost" 
                         size="icon"
+                        title="Excluir"
                         onClick={() => handleDelete(paciente.id)}
                         disabled={deleting === paciente.id}
                       >
@@ -111,6 +123,11 @@ export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
       <EditarPacienteDialog 
         paciente={editPaciente} 
         onClose={() => setEditPaciente(null)} 
+      />
+
+      <AnamneseDialog
+        paciente={anamnesePaciente}
+        onClose={() => setAnamnesePaciente(null)}
       />
     </>
   )
