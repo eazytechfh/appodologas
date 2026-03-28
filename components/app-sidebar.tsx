@@ -9,6 +9,7 @@ import {
   Footprints,
   LayoutDashboard,
   Users,
+  Calendar,
   Settings,
   LogOut,
   Menu,
@@ -26,6 +27,11 @@ const navItems = [
     title: 'Pacientes',
     href: '/pacientes',
     icon: Users,
+  },
+  {
+    title: 'Agendamentos',
+    href: '/agendamentos',
+    icon: Calendar,
   },
   {
     title: 'Configurações',

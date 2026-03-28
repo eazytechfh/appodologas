@@ -1,14 +1,51 @@
 import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Users, Calendar, ClipboardList } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Users, Calendar, CheckCircle } from 'lucide-react'
+import Link from 'next/link'
 
 export default async function DashboardPage() {
   const supabase = await createClient()
   
-  // Buscar contagem de pacientes do usuário
+  // Buscar contagem de pacientes
   const { count: pacientesCount } = await supabase
     .from('pacientes')
     .select('*', { count: 'exact', head: true })
+
+  // Buscar contagem de agendamentos pendentes
+  const { count: agendadosCount } = await supabase
+    .from('agendamentos')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'agendado')
+
+  // Buscar contagem de atendimentos concluídos
+  const { count: concluidosCount } = await supabase
+    .from('agendamentos')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'concluido')
+
+  // Buscar próximos 5 agendamentos
+  const today = new Date().toISOString().split('T')[0]
+  const { data: proximosAgendamentos } = await supabase
+    .from('agendamentos')
+    .select(`
+      id,
+      data,
+      hora,
+      servico,
+      status,
+      paciente:pacientes(nome)
+    `)
+    .eq('status', 'agendado')
+    .gte('data', today)
+    .order('data', { ascending: true })
+    .order('hora', { ascending: true })
+    .limit(5)
+
+  const formatDate = (dateStr: string) => {
+    const [year, month, day] = dateStr.split('-')
+    return `${day}/${month}/${year}`
+  }
 
   return (
     <div className="space-y-6">
@@ -43,9 +80,9 @@ export default async function DashboardPage() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">-</div>
+            <div className="text-2xl font-bold">{agendadosCount ?? 0}</div>
             <p className="text-xs text-muted-foreground">
-              em breve
+              aguardando atendimento
             </p>
           </CardContent>
         </Card>
@@ -55,12 +92,12 @@ export default async function DashboardPage() {
             <CardTitle className="text-sm font-medium">
               Atendimentos
             </CardTitle>
-            <ClipboardList className="h-4 w-4 text-muted-foreground" />
+            <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">-</div>
+            <div className="text-2xl font-bold">{concluidosCount ?? 0}</div>
             <p className="text-xs text-muted-foreground">
-              em breve
+              concluídos
             </p>
           </CardContent>
         </Card>
@@ -68,18 +105,57 @@ export default async function DashboardPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Próximos Passos</CardTitle>
+          <CardTitle>Próximos Agendamentos</CardTitle>
           <CardDescription>
-            O sistema está pronto para ser expandido
+            Seus próximos 5 atendimentos agendados
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="list-inside list-disc space-y-2 text-sm text-muted-foreground">
-            <li>Cadastre seus pacientes na seção Pacientes</li>
-            <li>Futuramente: adicione agendamentos</li>
-            <li>Futuramente: registre atendimentos</li>
-            <li>Futuramente: controle financeiro</li>
-          </ul>
+          {proximosAgendamentos && proximosAgendamentos.length > 0 ? (
+            <div className="space-y-4">
+              {proximosAgendamentos.map((ag) => (
+                <div 
+                  key={ag.id} 
+                  className="flex items-center justify-between border-b pb-3 last:border-0 last:pb-0"
+                >
+                  <div className="flex flex-col gap-1">
+                    <span className="font-medium">
+                      {(ag.paciente as { nome: string } | null)?.nome || 'Paciente'}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {ag.servico || 'Serviço não especificado'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <div className="text-sm font-medium">{formatDate(ag.data)}</div>
+                      <div className="text-sm text-muted-foreground">{ag.hora}</div>
+                    </div>
+                    <Badge variant="secondary" className="bg-blue-100 text-blue-800">
+                      Agendado
+                    </Badge>
+                  </div>
+                </div>
+              ))}
+              <Link 
+                href="/agendamentos" 
+                className="mt-4 block text-center text-sm text-primary hover:underline"
+              >
+                Ver todos os agendamentos
+              </Link>
+            </div>
+          ) : (
+            <div className="py-8 text-center text-muted-foreground">
+              <Calendar className="mx-auto h-12 w-12 opacity-50" />
+              <p className="mt-2">Nenhum agendamento próximo</p>
+              <Link 
+                href="/agendamentos" 
+                className="mt-2 inline-block text-sm text-primary hover:underline"
+              >
+                Criar novo agendamento
+              </Link>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -1,5 +1,7 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
 import {
   Table,
   TableBody,
@@ -9,16 +11,44 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Card, CardContent } from '@/components/ui/card'
-import { Users } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Users, Pencil, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { EditarPacienteDialog } from './editar-paciente-dialog'
 
-type Paciente = {
+export type Paciente = {
   id: string
   nome: string
   telefone: string | null
+  data_nascimento: string | null
+  observacoes: string | null
   created_at: string
 }
 
 export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
+  const router = useRouter()
+  const [deleting, setDeleting] = useState<string | null>(null)
+  const [editPaciente, setEditPaciente] = useState<Paciente | null>(null)
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Tem certeza que deseja excluir este paciente?')) return
+    
+    setDeleting(id)
+    const supabase = createClient()
+    
+    const { error } = await supabase
+      .from('pacientes')
+      .delete()
+      .eq('id', id)
+    
+    if (error) {
+      alert('Erro ao excluir paciente: ' + error.message)
+    }
+    
+    setDeleting(null)
+    router.refresh()
+  }
+
   if (pacientes.length === 0) {
     return (
       <Card>
@@ -36,29 +66,52 @@ export function PacientesTable({ pacientes }: { pacientes: Paciente[] }) {
   }
 
   return (
-    <Card>
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead>Telefone</TableHead>
-              <TableHead>Cadastrado em</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {pacientes.map((paciente) => (
-              <TableRow key={paciente.id}>
-                <TableCell className="font-medium">{paciente.nome}</TableCell>
-                <TableCell>{paciente.telefone || '-'}</TableCell>
-                <TableCell>
-                  {new Date(paciente.created_at).toLocaleDateString('pt-BR')}
-                </TableCell>
+    <>
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nome</TableHead>
+                <TableHead>Telefone</TableHead>
+                <TableHead className="w-[100px]">Ações</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+            </TableHeader>
+            <TableBody>
+              {pacientes.map((paciente) => (
+                <TableRow key={paciente.id}>
+                  <TableCell className="font-medium">{paciente.nome}</TableCell>
+                  <TableCell>{paciente.telefone || '-'}</TableCell>
+                  <TableCell>
+                    <div className="flex gap-1">
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => setEditPaciente(paciente)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => handleDelete(paciente.id)}
+                        disabled={deleting === paciente.id}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <EditarPacienteDialog 
+        paciente={editPaciente} 
+        onClose={() => setEditPaciente(null)} 
+      />
+    </>
   )
 }
