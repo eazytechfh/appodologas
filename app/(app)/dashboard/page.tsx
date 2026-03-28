@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Users, Calendar, CheckCircle } from 'lucide-react'
+import { Users, Calendar, CheckCircle, TrendingUp, TrendingDown, Wallet } from 'lucide-react'
 import Link from 'next/link'
 
 export default async function DashboardPage() {
@@ -23,6 +23,21 @@ export default async function DashboardPage() {
     .from('agendamentos')
     .select('*', { count: 'exact', head: true })
     .eq('status', 'concluido')
+
+  // Buscar dados financeiros
+  const { data: lancamentos } = await supabase
+    .from('financeiro')
+    .select('tipo, valor')
+
+  const totalEntradas = lancamentos
+    ?.filter(l => l.tipo === 'entrada')
+    .reduce((acc, l) => acc + Number(l.valor), 0) ?? 0
+
+  const totalSaidas = lancamentos
+    ?.filter(l => l.tipo === 'saida')
+    .reduce((acc, l) => acc + Number(l.valor), 0) ?? 0
+
+  const saldo = totalEntradas - totalSaidas
 
   // Buscar próximos 5 agendamentos
   const today = new Date().toISOString().split('T')[0]
@@ -47,6 +62,13 @@ export default async function DashboardPage() {
     return `${day}/${month}/${year}`
   }
 
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL'
+    }).format(value)
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -56,6 +78,7 @@ export default async function DashboardPage() {
         </p>
       </div>
 
+      {/* Cards de atendimento */}
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -99,6 +122,54 @@ export default async function DashboardPage() {
             <p className="text-xs text-muted-foreground">
               concluídos
             </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Cards financeiros */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Total Entradas
+            </CardTitle>
+            <TrendingUp className="h-4 w-4 text-green-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-600">
+              {formatCurrency(totalEntradas)}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Total Saídas
+            </CardTitle>
+            <TrendingDown className="h-4 w-4 text-red-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-600">
+              {formatCurrency(totalSaidas)}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Saldo
+            </CardTitle>
+            <Wallet className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className={`text-2xl font-bold ${saldo >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              {formatCurrency(saldo)}
+            </div>
+            <Link href="/financeiro" className="text-xs text-primary hover:underline">
+              Ver detalhes
+            </Link>
           </CardContent>
         </Card>
       </div>

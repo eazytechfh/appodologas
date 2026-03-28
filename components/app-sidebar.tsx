@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Users,
   Calendar,
+  DollarSign,
   Settings,
   LogOut,
   Menu,
@@ -32,6 +33,11 @@ const navItems = [
     title: 'Agendamentos',
     href: '/agendamentos',
     icon: Calendar,
+  },
+  {
+    title: 'Financeiro',
+    href: '/financeiro',
+    icon: DollarSign,
   },
   {
     title: 'Configurações',
