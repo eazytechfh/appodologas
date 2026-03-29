@@ -19,7 +19,7 @@ export type HistoricoAgendamento = {
   data: string
   hora: string
   servico: string | null
-  status: 'agendado' | 'concluido' | 'cancelado'
+  status: 'agendado' | 'concluido' | 'cancelado' | 'faltou'
   lembrete_ativo: boolean | null
   observacao_atendimento: string | null
   pacote:
@@ -61,12 +61,29 @@ const statusColors: Record<string, string> = {
   agendado: 'bg-blue-100 text-blue-800',
   concluido: 'bg-green-100 text-green-800',
   cancelado: 'bg-red-100 text-red-800',
+  faltou: 'bg-slate-200 text-slate-800',
 }
 
 const statusLabels: Record<string, string> = {
   agendado: 'Agendado',
   concluido: 'Concluido',
   cancelado: 'Cancelado',
+  faltou: 'Faltou',
+}
+
+const tipoLancamentoColors: Record<'entrada' | 'saida', string> = {
+  entrada: 'bg-emerald-100 text-emerald-800',
+  saida: 'bg-red-100 text-red-800',
+}
+
+const statusPagamentoColors: Record<'pago' | 'pendente', string> = {
+  pago: 'bg-emerald-100 text-emerald-800',
+  pendente: 'bg-amber-100 text-amber-800',
+}
+
+const statusPagamentoLabels: Record<'pago' | 'pendente', string> = {
+  pago: 'Pago',
+  pendente: 'Pendente',
 }
 
 export function HistoricoPacienteDialog({
@@ -98,6 +115,36 @@ export function HistoricoPacienteDialog({
         .filter((lancamento) => lancamento.paciente_id === paciente.id)
         .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
     : []
+
+  const resumoFinanceiro = lancamentosPaciente.reduce(
+    (acc, lancamento) => {
+      const valor = Number(lancamento.valor) || 0
+
+      if (lancamento.tipo === 'entrada') {
+        acc.totalEntradas += valor
+
+        if (lancamento.status_pagamento === 'pago') {
+          acc.totalRecebido += valor
+        }
+
+        if (lancamento.status_pagamento === 'pendente') {
+          acc.totalPendente += valor
+        }
+      }
+
+      if (lancamento.tipo === 'saida') {
+        acc.totalSaidas += valor
+      }
+
+      return acc
+    },
+    {
+      totalEntradas: 0,
+      totalRecebido: 0,
+      totalPendente: 0,
+      totalSaidas: 0,
+    },
+  )
 
   const formatDate = (dateStr: string) => {
     const [year, month, day] = dateStr.split('-')
@@ -218,6 +265,48 @@ export function HistoricoPacienteDialog({
 
             <Card>
               <CardHeader className="pb-3">
+                <CardTitle className="text-sm">Resumo financeiro</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="rounded-lg border bg-muted/30 p-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Total de entradas
+                    </p>
+                    <p className="mt-2 text-2xl font-semibold">
+                      {formatCurrency(resumoFinanceiro.totalEntradas)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border bg-emerald-50 p-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-emerald-700">
+                      Total recebido
+                    </p>
+                    <p className="mt-2 text-2xl font-semibold text-emerald-800">
+                      {formatCurrency(resumoFinanceiro.totalRecebido)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border bg-amber-50 p-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-amber-700">
+                      Total pendente
+                    </p>
+                    <p className="mt-2 text-2xl font-semibold text-amber-800">
+                      {formatCurrency(resumoFinanceiro.totalPendente)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border bg-red-50 p-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-red-700">
+                      Total de saidas
+                    </p>
+                    <p className="mt-2 text-2xl font-semibold text-red-800">
+                      {formatCurrency(resumoFinanceiro.totalSaidas)}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
                 <CardTitle className="text-sm">Historico de atendimentos</CardTitle>
               </CardHeader>
               <CardContent>
@@ -290,7 +379,7 @@ export function HistoricoPacienteDialog({
 
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm">Resumo financeiro do paciente</CardTitle>
+                <CardTitle className="text-sm">Historico financeiro</CardTitle>
               </CardHeader>
               <CardContent>
                 {lancamentosPaciente.length === 0 ? (
@@ -303,7 +392,8 @@ export function HistoricoPacienteDialog({
                       const pacote = Array.isArray(lancamento.pacote)
                         ? lancamento.pacote[0]
                         : lancamento.pacote
-                      const statusPagamento = lancamento.status_pagamento || 'pago'
+                      const isEntrada = lancamento.tipo === 'entrada'
+                      const statusPagamento = isEntrada ? lancamento.status_pagamento : null
 
                       return (
                         <div key={lancamento.id} className="rounded-lg border p-4">
@@ -318,32 +408,47 @@ export function HistoricoPacienteDialog({
                               {formatCurrency(Number(lancamento.valor))}
                             </div>
                           </div>
+
                           <div className="mt-3 flex flex-wrap gap-2">
                             <Badge
                               variant="secondary"
+                              className={tipoLancamentoColors[lancamento.tipo]}
+                            >
+                              {lancamento.tipo === 'entrada' ? 'Entrada' : 'Saida'}
+                            </Badge>
+                            <Badge
+                              variant="secondary"
                               className={
-                                statusPagamento === 'pago'
-                                  ? 'bg-green-100 text-green-800'
-                                  : statusPagamento === 'pendente'
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-blue-100 text-blue-800'
+                                statusPagamento
+                                  ? statusPagamentoColors[statusPagamento]
+                                  : 'bg-slate-100 text-slate-700'
                               }
                             >
-                              {statusPagamento === 'pago'
-                                ? 'Pago'
-                                : statusPagamento === 'pendente'
-                                  ? 'Pendente'
-                                  : 'Parcial'}
+                              {statusPagamento ? statusPagamentoLabels[statusPagamento] : '-'}
                             </Badge>
                             <Badge variant="secondary" className="bg-slate-100 text-slate-700">
-                              {lancamento.forma_pagamento || 'Sem forma de pagamento'}
+                              {lancamento.forma_pagamento || '-'}
                             </Badge>
                           </div>
-                          {pacote ? (
-                            <p className="mt-3 text-sm text-muted-foreground">
-                              Pacote vinculado: {pacote.nome || 'Pacote sem nome'}
-                            </p>
-                          ) : null}
+
+                          <div className="mt-4 grid gap-3 text-sm text-muted-foreground md:grid-cols-3">
+                            <div>
+                              <p className="font-medium text-foreground">Tipo</p>
+                              <p>{lancamento.tipo === 'entrada' ? 'Entrada' : 'Saida'}</p>
+                            </div>
+                            <div>
+                              <p className="font-medium text-foreground">Status do pagamento</p>
+                              <p>{statusPagamento ? statusPagamentoLabels[statusPagamento] : '-'}</p>
+                            </div>
+                            <div>
+                              <p className="font-medium text-foreground">Forma de pagamento</p>
+                              <p>{lancamento.forma_pagamento || '-'}</p>
+                            </div>
+                            <div className="md:col-span-3">
+                              <p className="font-medium text-foreground">Pacote vinculado</p>
+                              <p>{pacote?.nome || '-'}</p>
+                            </div>
+                          </div>
                         </div>
                       )
                     })}

@@ -86,6 +86,14 @@ export default function LoginPage() {
                   <Button type="submit" className="w-full" disabled={isLoading}>
                     {isLoading ? 'Entrando...' : 'Entrar'}
                   </Button>
+                  <div className="text-center text-sm">
+                    <Link
+                      href="/esqueci-senha"
+                      className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                    >
+                      Esqueci minha senha?
+                    </Link>
+                  </div>
                 </div>
                 <div className="mt-4 text-center text-sm">
                   Não tem uma conta?{' '}

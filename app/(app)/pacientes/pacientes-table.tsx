@@ -166,6 +166,7 @@ export function PacientesTable({
       <PacotesDialog
         paciente={pacotesPaciente}
         pacotes={pacotes}
+        lancamentosFinanceiros={lancamentosFinanceiros}
         onClose={() => setPacotesPaciente(null)}
       />
 

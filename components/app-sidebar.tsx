@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button'
 import {
   Footprints,
   LayoutDashboard,
+  SunMedium,
   Users,
   Calendar,
   DollarSign,
+  Package,
   Settings,
   LogOut,
   Menu,
@@ -23,6 +25,11 @@ const navItems = [
     title: 'Dashboard',
     href: '/dashboard',
     icon: LayoutDashboard,
+  },
+  {
+    title: 'Agenda',
+    href: '/agenda',
+    icon: SunMedium,
   },
   {
     title: 'Pacientes',
@@ -38,6 +45,11 @@ const navItems = [
     title: 'Financeiro',
     href: '/financeiro',
     icon: DollarSign,
+  },
+  {
+    title: 'Estoque',
+    href: '/estoque',
+    icon: Package,
   },
   {
     title: 'Configurações',

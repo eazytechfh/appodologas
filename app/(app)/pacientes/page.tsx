@@ -44,6 +44,7 @@ export default async function PacientesPage() {
       status_pagamento,
       forma_pagamento,
       parcelas,
+      categoria_saida,
       observacao_financeira,
       pacote:pacotes(id, nome)
     `)

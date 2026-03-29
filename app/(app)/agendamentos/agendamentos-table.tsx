@@ -24,7 +24,7 @@ export type Agendamento = {
   hora: string
   servico: string | null
   observacao_atendimento: string | null
-  status: 'agendado' | 'concluido' | 'cancelado'
+  status: 'agendado' | 'concluido' | 'cancelado' | 'faltou'
   lembrete_ativo: boolean | null
   paciente: {
     id: string
@@ -64,12 +64,14 @@ const statusColors: Record<string, string> = {
   agendado: 'bg-blue-100 text-blue-800',
   concluido: 'bg-green-100 text-green-800',
   cancelado: 'bg-red-100 text-red-800',
+  faltou: 'bg-slate-200 text-slate-800',
 }
 
 const statusLabels: Record<string, string> = {
   agendado: 'Agendado',
   concluido: 'Concluido',
   cancelado: 'Cancelado',
+  faltou: 'Faltou',
 }
 
 const lembreteColors = {

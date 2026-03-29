@@ -46,9 +46,10 @@ export type LancamentoFinanceiro = {
   valor: number
   paciente_id: string | null
   pacote_id: string | null
-  status_pagamento: 'pago' | 'pendente' | 'parcial' | null
+  status_pagamento: 'pago' | 'pendente' | null
   forma_pagamento: string | null
   parcelas: number | null
+  categoria_saida: string | null
   observacao_financeira: string | null
 }
 
@@ -69,6 +70,17 @@ export function LancamentoFormDialog({
   forceOpen = false,
   onClose,
 }: LancamentoFormDialogProps) {
+  const categoriasSaida = [
+    'Material',
+    'Produto',
+    'Equipamento',
+    'Aluguel',
+    'Conta fixa',
+    'Transporte',
+    'Marketing',
+    'Outros',
+  ] as const
+
   const router = useRouter()
   const [open, setOpen] = useState(forceOpen)
   const [loading, setLoading] = useState(false)
@@ -79,10 +91,14 @@ export function LancamentoFormDialog({
   const [valor, setValor] = useState('')
   const [pacienteId, setPacienteId] = useState('')
   const [pacoteId, setPacoteId] = useState('')
-  const [statusPagamento, setStatusPagamento] = useState<'pago' | 'pendente' | 'parcial'>('pago')
+  const [statusPagamento, setStatusPagamento] = useState<'pago' | 'pendente'>('pago')
   const [formaPagamento, setFormaPagamento] = useState('')
   const [parcelas, setParcelas] = useState('1')
+  const [categoriaSaida, setCategoriaSaida] = useState('')
   const [observacaoFinanceira, setObservacaoFinanceira] = useState('')
+
+  const isEntrada = tipo === 'entrada'
+  const tipoHint = isEntrada ? 'Entrada = recebimento' : 'Saida = despesa'
 
   const pacotesPaciente = useMemo(
     () => pacotes.filter((pacote) => pacote.paciente_id === pacienteId),
@@ -99,6 +115,7 @@ export function LancamentoFormDialog({
     setStatusPagamento('pago')
     setFormaPagamento('')
     setParcelas('1')
+    setCategoriaSaida('')
     setObservacaoFinanceira('')
     setError(null)
   }
@@ -115,6 +132,7 @@ export function LancamentoFormDialog({
       setStatusPagamento(lancamento.status_pagamento || 'pago')
       setFormaPagamento(lancamento.forma_pagamento || '')
       setParcelas((lancamento.parcelas ?? 1).toString())
+      setCategoriaSaida(lancamento.categoria_saida || '')
       setObservacaoFinanceira(lancamento.observacao_financeira || '')
       setError(null)
     }
@@ -142,6 +160,26 @@ export function LancamentoFormDialog({
     }
   }
 
+  const handleTipoChange = (nextTipo: 'entrada' | 'saida') => {
+    if (nextTipo === tipo) return
+
+    setTipo(nextTipo)
+    setError(null)
+
+    if (nextTipo === 'saida') {
+      setPacienteId('')
+      setPacoteId('')
+      setStatusPagamento('pago')
+      setFormaPagamento('')
+      setParcelas('1')
+      return
+    }
+
+    setCategoriaSaida('')
+    setStatusPagamento('pago')
+    setParcelas('1')
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -158,17 +196,22 @@ export function LancamentoFormDialog({
         throw new Error('Usuario nao autenticado')
       }
 
+      if (!isEntrada && !categoriaSaida) {
+        throw new Error('Selecione a categoria da saida')
+      }
+
       const payload = {
         user_id: user.id,
         tipo,
         data,
         descricao: descricao.trim() || null,
         valor: parseFloat(valor) || 0,
-        paciente_id: pacienteId || null,
-        pacote_id: pacoteId || null,
-        status_pagamento: statusPagamento,
-        forma_pagamento: formaPagamento.trim() || null,
-        parcelas: Number(parcelas) > 0 ? Number(parcelas) : 1,
+        paciente_id: isEntrada ? pacienteId || null : null,
+        pacote_id: isEntrada ? pacoteId || null : null,
+        status_pagamento: isEntrada ? statusPagamento : null,
+        forma_pagamento: isEntrada ? formaPagamento.trim() || null : null,
+        parcelas: isEntrada ? (Number(parcelas) > 0 ? Number(parcelas) : 1) : null,
+        categoria_saida: isEntrada ? null : categoriaSaida,
         observacao_financeira: observacaoFinanceira.trim() || null,
       }
 
@@ -220,7 +263,7 @@ export function LancamentoFormDialog({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="tipo">Tipo</Label>
-              <Select value={tipo} onValueChange={(value) => setTipo(value as 'entrada' | 'saida')}>
+              <Select value={tipo} onValueChange={(value) => handleTipoChange(value as 'entrada' | 'saida')}>
                 <SelectTrigger id="tipo">
                   <SelectValue placeholder="Selecione o tipo" />
                 </SelectTrigger>
@@ -229,6 +272,7 @@ export function LancamentoFormDialog({
                   <SelectItem value="saida">Saida</SelectItem>
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground">{tipoHint}</p>
             </div>
 
             <div className="space-y-2">
@@ -262,83 +306,120 @@ export function LancamentoFormDialog({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          {isEntrada ? (
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="paciente">Paciente</Label>
+                  <Select
+                    value={pacienteId || 'none'}
+                    onValueChange={(value) => setPacienteId(value === 'none' ? '' : value)}
+                  >
+                    <SelectTrigger id="paciente">
+                      <SelectValue placeholder="Nenhum paciente" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Nenhum paciente</SelectItem>
+                      {pacientes.map((paciente) => (
+                        <SelectItem key={paciente.id} value={paciente.id}>
+                          {paciente.nome}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="pacote">Pacote</Label>
+                  <Select
+                    value={pacoteId || 'none'}
+                    onValueChange={(value) => setPacoteId(value === 'none' ? '' : value)}
+                    disabled={!pacienteId}
+                  >
+                    <SelectTrigger id="pacote">
+                      <SelectValue placeholder="Nenhum pacote" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Nenhum pacote</SelectItem>
+                      {pacotesPaciente.map((pacote) => (
+                        <SelectItem key={pacote.id} value={pacote.id}>
+                          {(pacote.nome || 'Pacote sem nome') +
+                            ` (${pacote.sessoes_utilizadas ?? 0}/${pacote.total_sessoes})`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="status_pagamento">Status do pagamento</Label>
+                  <Select
+                    value={statusPagamento}
+                    onValueChange={(value) => setStatusPagamento(value as 'pago' | 'pendente')}
+                  >
+                    <SelectTrigger id="status_pagamento">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pago">Pago</SelectItem>
+                      <SelectItem value="pendente">Pendente</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="parcelas">Parcelas</Label>
+                  <Input
+                    id="parcelas"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={parcelas}
+                    onChange={(e) => setParcelas(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="forma_pagamento">Forma de pagamento</Label>
+                <Select
+                  value={formaPagamento || 'none'}
+                  onValueChange={(value) => setFormaPagamento(value === 'none' ? '' : value)}
+                >
+                  <SelectTrigger id="forma_pagamento">
+                    <SelectValue placeholder="Selecione ou deixe vazio" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Nao informar</SelectItem>
+                    <SelectItem value="pix">Pix</SelectItem>
+                    <SelectItem value="dinheiro">Dinheiro</SelectItem>
+                    <SelectItem value="cartao credito">Cartao credito</SelectItem>
+                    <SelectItem value="cartao debito">Cartao debito</SelectItem>
+                    <SelectItem value="transferencia">Transferencia</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          ) : (
             <div className="space-y-2">
-              <Label htmlFor="paciente">Paciente</Label>
-              <Select value={pacienteId || 'none'} onValueChange={(value) => setPacienteId(value === 'none' ? '' : value)}>
-                <SelectTrigger id="paciente">
-                  <SelectValue placeholder="Nenhum paciente" />
+              <Label htmlFor="categoria_saida">Categoria da despesa</Label>
+              <Select value={categoriaSaida || 'none'} onValueChange={(value) => setCategoriaSaida(value === 'none' ? '' : value)}>
+                <SelectTrigger id="categoria_saida">
+                  <SelectValue placeholder="Selecione a categoria" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Nenhum paciente</SelectItem>
-                  {pacientes.map((paciente) => (
-                    <SelectItem key={paciente.id} value={paciente.id}>
-                      {paciente.nome}
+                  <SelectItem value="none">Selecione</SelectItem>
+                  {categoriasSaida.map((categoria) => (
+                    <SelectItem key={categoria} value={categoria}>
+                      {categoria}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="pacote">Pacote</Label>
-              <Select
-                value={pacoteId || 'none'}
-                onValueChange={(value) => setPacoteId(value === 'none' ? '' : value)}
-                disabled={!pacienteId}
-              >
-                <SelectTrigger id="pacote">
-                  <SelectValue placeholder="Nenhum pacote" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhum pacote</SelectItem>
-                  {pacotesPaciente.map((pacote) => (
-                    <SelectItem key={pacote.id} value={pacote.id}>
-                      {(pacote.nome || 'Pacote sem nome') + ` (${pacote.sessoes_utilizadas ?? 0}/${pacote.total_sessoes})`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="status_pagamento">Status do pagamento</Label>
-              <Select value={statusPagamento} onValueChange={(value) => setStatusPagamento(value as 'pago' | 'pendente' | 'parcial')}>
-                <SelectTrigger id="status_pagamento">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="pago">Pago</SelectItem>
-                  <SelectItem value="pendente">Pendente</SelectItem>
-                  <SelectItem value="parcial">Parcial</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="parcelas">Parcelas</Label>
-              <Input id="parcelas" type="number" min="1" step="1" value={parcelas} onChange={(e) => setParcelas(e.target.value)} />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="forma_pagamento">Forma de pagamento</Label>
-            <Select value={formaPagamento || 'none'} onValueChange={(value) => setFormaPagamento(value === 'none' ? '' : value)}>
-              <SelectTrigger id="forma_pagamento">
-                <SelectValue placeholder="Selecione ou deixe vazio" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Nao informar</SelectItem>
-                <SelectItem value="pix">Pix</SelectItem>
-                <SelectItem value="dinheiro">Dinheiro</SelectItem>
-                <SelectItem value="cartao credito">Cartao credito</SelectItem>
-                <SelectItem value="cartao debito">Cartao debito</SelectItem>
-                <SelectItem value="transferencia">Transferencia</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="observacao_financeira">Observacao financeira</Label>

@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import type { LancamentoFinanceiro } from '../financeiro/lancamento-form-dialog'
 import type { Paciente } from './pacientes-table'
 
 export type Pacote = {
@@ -31,16 +32,62 @@ export type Pacote = {
 type PacotesDialogProps = {
   paciente: Paciente | null
   pacotes: Pacote[]
+  lancamentosFinanceiros: (LancamentoFinanceiro & {
+    pacote:
+      | {
+          id: string
+          nome: string | null
+        }[]
+      | {
+          id: string
+          nome: string | null
+        }
+      | null
+  })[]
   onClose: () => void
 }
 
-export function PacotesDialog({ paciente, pacotes, onClose }: PacotesDialogProps) {
+const tipoLancamentoColors: Record<'entrada' | 'saida', string> = {
+  entrada: 'bg-emerald-100 text-emerald-800',
+  saida: 'bg-red-100 text-red-800',
+}
+
+const statusPagamentoColors: Record<'pago' | 'pendente', string> = {
+  pago: 'bg-emerald-100 text-emerald-800',
+  pendente: 'bg-amber-100 text-amber-800',
+}
+
+const statusPagamentoLabels: Record<'pago' | 'pendente', string> = {
+  pago: 'Pago',
+  pendente: 'Pendente',
+}
+
+export function PacotesDialog({
+  paciente,
+  pacotes,
+  lancamentosFinanceiros,
+  onClose,
+}: PacotesDialogProps) {
   const router = useRouter()
   const [nome, setNome] = useState('')
   const [totalSessoes, setTotalSessoes] = useState('')
   const [valorTotal, setValorTotal] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const formatCurrency = (value: number | null) => {
+    if (value == null) return '-'
+
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(Number(value))
+  }
+
+  const formatDate = (dateStr: string) => {
+    const [year, month, day] = dateStr.split('-')
+    return `${day}/${month}/${year}`
+  }
 
   const pacotesPaciente = useMemo(() => {
     if (!paciente) return []
@@ -110,7 +157,7 @@ export function PacotesDialog({ paciente, pacotes, onClose }: PacotesDialogProps
 
   return (
     <Dialog open={!!paciente} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-[680px]">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Pacotes do paciente</DialogTitle>
           <DialogDescription>
@@ -118,55 +165,178 @@ export function PacotesDialog({ paciente, pacotes, onClose }: PacotesDialogProps
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-6 md:grid-cols-[1.1fr_0.9fr]">
-          <div className="space-y-3">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.9fr)] lg:items-start">
+          <div className="space-y-4">
             <h3 className="text-sm font-medium">Pacotes cadastrados</h3>
             {pacotesPaciente.length === 0 ? (
               <div className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
                 Nenhum pacote cadastrado para este paciente.
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {pacotesPaciente.map((pacote) => {
                   const utilizadas = pacote.sessoes_utilizadas ?? 0
                   const restantes = Math.max(pacote.total_sessoes - utilizadas, 0)
+                  const movimentacoesPacote = lancamentosFinanceiros
+                    .filter((lancamento) => lancamento.pacote_id === pacote.id)
+                    .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
+
+                  const resumoFinanceiro = movimentacoesPacote.reduce(
+                    (acc, lancamento) => {
+                      const valor = Number(lancamento.valor) || 0
+
+                      if (lancamento.tipo === 'entrada') {
+                        if (lancamento.status_pagamento === 'pago') {
+                          acc.totalRecebido += valor
+                        }
+
+                        if (lancamento.status_pagamento === 'pendente') {
+                          acc.totalPendente += valor
+                        }
+                      }
+
+                      if (lancamento.tipo === 'saida') {
+                        acc.totalSaidas += valor
+                      }
+
+                      return acc
+                    },
+                    {
+                      totalRecebido: 0,
+                      totalPendente: 0,
+                      totalSaidas: 0,
+                    },
+                  )
 
                   return (
-                    <div key={pacote.id} className="rounded-lg border p-4">
-                      <div className="flex items-start justify-between gap-3">
+                    <div key={pacote.id} className="rounded-xl border bg-card p-5 shadow-sm">
+                      <div className="flex flex-col gap-4 border-b pb-4 md:flex-row md:items-start md:justify-between">
                         <div className="space-y-1">
-                          <p className="font-medium">{pacote.nome || 'Pacote sem nome'}</p>
-                          <p className="text-sm text-muted-foreground">
-                            Total: {pacote.total_sessoes} sessoes
+                          <p className="text-base font-semibold">
+                            {pacote.nome || 'Pacote sem nome'}
                           </p>
+                          <p className="text-sm text-muted-foreground">Pacote de sessoes</p>
                         </div>
-                        <Badge
-                          variant="secondary"
-                          className={restantes > 0 ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-700'}
-                        >
-                          {restantes} restantes
-                        </Badge>
+                        <div className="flex flex-wrap gap-2">
+                          <Badge
+                            variant="secondary"
+                            className={
+                              restantes > 0
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-slate-100 text-slate-700'
+                            }
+                          >
+                            {restantes} restantes
+                          </Badge>
+                          <Badge variant="secondary" className="bg-slate-100 text-slate-700">
+                            {movimentacoesPacote.length} moviment
+                            {movimentacoesPacote.length === 1 ? 'acao' : 'acoes'}
+                          </Badge>
+                        </div>
                       </div>
-                      <div className="mt-3 grid grid-cols-3 gap-3 text-sm">
+
+                      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <div>
                           <p className="text-muted-foreground">Utilizadas</p>
-                          <p className="font-medium">{utilizadas}</p>
+                          <p className="mt-1 text-lg font-semibold">{utilizadas}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Total de sessoes</p>
+                          <p className="mt-1 text-lg font-semibold">{pacote.total_sessoes}</p>
                         </div>
                         <div>
                           <p className="text-muted-foreground">Restantes</p>
-                          <p className="font-medium">{restantes}</p>
+                          <p className="mt-1 text-lg font-semibold">{restantes}</p>
                         </div>
                         <div>
                           <p className="text-muted-foreground">Valor total</p>
-                          <p className="font-medium">
-                            {pacote.valor_total != null
-                              ? new Intl.NumberFormat('pt-BR', {
-                                  style: 'currency',
-                                  currency: 'BRL',
-                                }).format(Number(pacote.valor_total))
-                              : '-'}
-                          </p>
+                          <p className="mt-1 text-lg font-semibold">{formatCurrency(pacote.valor_total)}</p>
                         </div>
+                      </div>
+
+                      <div className="mt-5 space-y-3 rounded-lg border bg-muted/20 p-4">
+                        <h4 className="text-sm font-medium">Resumo financeiro</h4>
+                        <div className="grid gap-3 md:grid-cols-3">
+                          <div className="rounded-lg bg-background px-4 py-3">
+                            <p className="text-sm text-muted-foreground">Total recebido</p>
+                            <p className="mt-1 text-lg font-semibold text-emerald-700">
+                              {formatCurrency(resumoFinanceiro.totalRecebido)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg bg-background px-4 py-3">
+                            <p className="text-sm text-muted-foreground">Total pendente</p>
+                            <p className="mt-1 text-lg font-semibold text-amber-700">
+                              {formatCurrency(resumoFinanceiro.totalPendente)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg bg-background px-4 py-3">
+                            <p className="text-sm text-muted-foreground">Total de saidas</p>
+                            <p className="mt-1 text-lg font-semibold text-red-700">
+                              {formatCurrency(resumoFinanceiro.totalSaidas)}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-5 space-y-3">
+                        <h5 className="text-sm font-medium">Movimentacoes financeiras do pacote</h5>
+
+                        {movimentacoesPacote.length === 0 ? (
+                          <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                            Nenhuma movimentacao financeira vinculada a este pacote
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {movimentacoesPacote.map((lancamento) => {
+                              const isEntrada = lancamento.tipo === 'entrada'
+                              const statusPagamento = isEntrada
+                                ? lancamento.status_pagamento
+                                : null
+
+                              return (
+                                <div key={lancamento.id} className="rounded-lg border bg-background p-4">
+                                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm text-muted-foreground">
+                                        {formatDate(lancamento.data)}
+                                      </p>
+                                      <p className="font-medium">
+                                        {lancamento.descricao || 'Sem descricao'}
+                                      </p>
+                                    </div>
+                                    <p className="text-base font-semibold">
+                                      {formatCurrency(Number(lancamento.valor))}
+                                    </p>
+                                  </div>
+
+                                  <div className="mt-3 flex flex-wrap gap-2">
+                                    <Badge
+                                      variant="secondary"
+                                      className={tipoLancamentoColors[lancamento.tipo]}
+                                    >
+                                      {lancamento.tipo === 'entrada' ? 'Entrada' : 'Saida'}
+                                    </Badge>
+                                    <Badge
+                                      variant="secondary"
+                                      className={
+                                        statusPagamento
+                                          ? statusPagamentoColors[statusPagamento]
+                                          : 'bg-slate-100 text-slate-700'
+                                      }
+                                    >
+                                      {statusPagamento
+                                        ? statusPagamentoLabels[statusPagamento]
+                                        : '-'}
+                                    </Badge>
+                                    <Badge variant="secondary" className="bg-slate-100 text-slate-700">
+                                      {lancamento.forma_pagamento || '-'}
+                                    </Badge>
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )
@@ -175,7 +345,7 @@ export function PacotesDialog({ paciente, pacotes, onClose }: PacotesDialogProps
             )}
           </div>
 
-          <div className="rounded-lg border p-4">
+          <div className="rounded-xl border p-5 lg:sticky lg:top-0">
             <div className="mb-4 flex items-center gap-2">
               <Package className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-medium">Novo Pacote</h3>
