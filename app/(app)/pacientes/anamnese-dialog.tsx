@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Trash2 } from 'lucide-react'
+import { Crown, Plus, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { hasPremiumAccess, type UserPlan } from '@/lib/plans'
 import type { Paciente } from './pacientes-table'
 
 const defaultPerguntas = {
@@ -102,9 +103,11 @@ const normalizePerguntasExtras = (value: unknown): PerguntaExtra[] => {
 
 export function AnamneseDialog({
   paciente,
+  userPlan,
   onClose,
 }: {
   paciente: Paciente | null
+  userPlan: UserPlan
   onClose: () => void
 }) {
   const router = useRouter()
@@ -119,6 +122,7 @@ export function AnamneseDialog({
   )
   const [perguntasExtras, setPerguntasExtras] = useState<PerguntaExtra[]>([])
   const [editMode, setEditMode] = useState(false)
+  const canEditPerguntas = hasPremiumAccess(userPlan)
 
   useEffect(() => {
     if (paciente) {
@@ -301,8 +305,25 @@ export function AnamneseDialog({
               <DialogTitle>Anamnese</DialogTitle>
               <DialogDescription>Paciente: {paciente.nome}</DialogDescription>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setEditMode(!editMode)}>
-              {editMode ? 'Concluir edicao' : 'Editar perguntas'}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditMode(!editMode)}
+              disabled={!canEditPerguntas}
+              title={
+                canEditPerguntas
+                  ? 'Editar perguntas'
+                  : 'Disponível apenas no plano premium'
+              }
+            >
+              {editMode ? (
+                'Concluir edicao'
+              ) : (
+                <>
+                  <Crown className="mr-2 h-4 w-4 text-amber-500" />
+                  Editar perguntas
+                </>
+              )}
             </Button>
           </div>
         </DialogHeader>

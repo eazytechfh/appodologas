@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ClipboardList, FileText, Package, Pencil, Trash2, Users } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { type UserPlan } from '@/lib/plans'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -34,6 +35,7 @@ export function PacientesTable({
   pacotes,
   agendamentos,
   lancamentosFinanceiros,
+  userPlan,
 }: {
   pacientes: Paciente[]
   pacotes: Pacote[]
@@ -50,6 +52,7 @@ export function PacientesTable({
         }
       | null
   })[]
+  userPlan: UserPlan
 }) {
   const router = useRouter()
   const [deleting, setDeleting] = useState<string | null>(null)
@@ -161,7 +164,11 @@ export function PacientesTable({
 
       <EditarPacienteDialog paciente={editPaciente} onClose={() => setEditPaciente(null)} />
 
-      <AnamneseDialog paciente={anamnesePaciente} onClose={() => setAnamnesePaciente(null)} />
+      <AnamneseDialog
+        paciente={anamnesePaciente}
+        userPlan={userPlan}
+        onClose={() => setAnamnesePaciente(null)}
+      />
 
       <PacotesDialog
         paciente={pacotesPaciente}

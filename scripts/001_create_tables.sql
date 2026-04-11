@@ -16,6 +16,7 @@ create table if not exists public.usuarios (
   id uuid primary key references auth.users(id) on delete cascade,
   email text not null,
   senha text default '*** gerenciado pelo Supabase Auth ***',
+  planos text not null default 'starter' check (planos in ('starter', 'premium')),
   created_at timestamptz default now()
 );
 

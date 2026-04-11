@@ -1,9 +1,11 @@
 import { createClient } from '@/lib/supabase/server'
+import { getCurrentUserPlan } from '@/lib/plans-server'
 import { NovoPacienteDialog } from './novo-paciente-dialog'
 import { PacientesTable } from './pacientes-table'
 
 export default async function PacientesPage() {
   const supabase = await createClient()
+  const userPlan = await getCurrentUserPlan()
 
   const { data: pacientes } = await supabase
     .from('pacientes')
@@ -66,6 +68,7 @@ export default async function PacientesPage() {
         pacotes={pacotes ?? []}
         agendamentos={agendamentos ?? []}
         lancamentosFinanceiros={lancamentosFinanceiros ?? []}
+        userPlan={userPlan}
       />
     </div>
   )

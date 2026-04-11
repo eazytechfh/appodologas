@@ -1,9 +1,12 @@
 import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { AlertTriangle, Package } from 'lucide-react'
+import { requirePremiumAccess } from '@/lib/plans-server'
 import { EstoqueTable } from './estoque-table'
 
 export default async function EstoquePage() {
+  await requirePremiumAccess()
+
   const supabase = await createClient()
 
   const { data: itens } = await supabase

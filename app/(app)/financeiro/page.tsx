@@ -1,7 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
+import { requirePremiumAccess } from '@/lib/plans-server'
 import { FinanceiroTable } from './financeiro-table'
 
 export default async function FinanceiroPage() {
+  await requirePremiumAccess()
+
   const supabase = await createClient()
 
   const { data: lancamentos } = await supabase

@@ -3,9 +3,11 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { hasPremiumAccess, type UserPlan } from '@/lib/plans'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
+  Crown,
   Footprints,
   LayoutDashboard,
   SunMedium,
@@ -45,11 +47,13 @@ const navItems = [
     title: 'Financeiro',
     href: '/financeiro',
     icon: DollarSign,
+    premium: true,
   },
   {
     title: 'Estoque',
     href: '/estoque',
     icon: Package,
+    premium: true,
   },
   {
     title: 'Configurações',
@@ -58,10 +62,11 @@ const navItems = [
   },
 ]
 
-export function AppSidebar() {
+export function AppSidebar({ userPlan }: { userPlan: UserPlan }) {
   const pathname = usePathname()
   const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const canAccessPremium = hasPremiumAccess(userPlan)
 
   const handleLogout = async () => {
     const supabase = createClient()
@@ -108,20 +113,36 @@ export function AppSidebar() {
         <nav className="flex-1 space-y-1 p-4">
           {navItems.map((item) => {
             const isActive = pathname === item.href
+            const isBlockedPremium = item.premium && !canAccessPremium
+
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
+                onClick={(event) => {
+                  if (isBlockedPremium) {
+                    event.preventDefault()
+                    alert('Esse recurso está disponível apenas no plano premium.')
+                    return
+                  }
+
+                  setMobileOpen(false)
+                }}
                 className={cn(
                   'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                   isActive
                     ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                    : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                    : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                  isBlockedPremium && 'opacity-70'
                 )}
+                aria-disabled={isBlockedPremium}
+                title={isBlockedPremium ? 'Disponível apenas no plano premium' : item.title}
               >
                 <item.icon className="h-5 w-5" />
-                {item.title}
+                <span>{item.title}</span>
+                {item.premium ? (
+                  <Crown className="ml-auto h-4 w-4 text-amber-500" />
+                ) : null}
               </Link>
             )
           })}
